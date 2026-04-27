@@ -1,0 +1,3246 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Token Rush x MTBank</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-top: #07111f;
+      --bg-bottom: #040913;
+      --panel: rgba(10, 19, 36, 0.78);
+      --panel-soft: rgba(18, 30, 52, 0.72);
+      --panel-stroke: rgba(255, 255, 255, 0.08);
+      --text: #f5fbff;
+      --muted: rgba(245, 251, 255, 0.68);
+      --blue: #6ab8ff;
+      --cyan: #89e3ff;
+      --gold: #ffd66b;
+      --red: #ff5f78;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      font-family: "Trebuchet MS", "Avenir Next", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(106, 184, 255, 0.18), transparent 30%),
+        radial-gradient(circle at 100% 15%, rgba(255, 95, 120, 0.12), transparent 28%),
+        linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+    }
+
+    body {
+      position: fixed;
+      inset: 0;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 38px 38px;
+      mask-image: radial-gradient(circle at center, black 44%, transparent 82%);
+      opacity: 0.42;
+    }
+
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      touch-action: none;
+      cursor: none;
+    }
+
+    .hud,
+    .overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: auto auto;
+      justify-content: space-between;
+      align-items: start;
+      align-content: start;
+      gap: 10px 12px;
+      padding: calc(16px + var(--safe-top)) 16px calc(16px + var(--safe-bottom));
+    }
+
+    .hud-card.score-card { grid-column: 1; grid-row: 1; }
+    .hud-card.shield-card { grid-column: 1; grid-row: 2; }
+    .hud-card.best-card { grid-column: 2; grid-row: 1; }
+    .hud-card.rank-card { grid-column: 2; grid-row: 2; }
+    .hud-card.energy-card { grid-column: 2; grid-row: 3; }
+
+    .card {
+      min-width: 156px;
+      padding: 12px 14px;
+      border-radius: 18px;
+      background: rgba(10, 19, 36, 0.66);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.2);
+      backdrop-filter: blur(12px);
+    }
+
+    .label {
+      display: block;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      font-size: 10px;
+      margin-bottom: 6px;
+    }
+
+    .value {
+      font-size: clamp(22px, 4vw, 38px);
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .value.small {
+      font-size: clamp(18px, 3vw, 28px);
+    }
+
+    .combo {
+      color: var(--gold);
+      text-shadow: 0 0 20px rgba(255, 214, 107, 0.24);
+    }
+
+    .shield-value {
+      color: var(--cyan);
+      text-shadow: 0 0 20px rgba(137, 227, 255, 0.24);
+    }
+
+    .rank-card .value.small {
+      font-size: 14px;
+      line-height: 1.2;
+    }
+
+    .rank-stars {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-top: 2px;
+      margin-bottom: 8px;
+      justify-content: flex-start;
+    }
+
+    .rank-star {
+      font-size: 19px;
+      line-height: 1;
+      color: rgba(255,255,255,0.2);
+      transition: color 0.18s ease, text-shadow 0.18s ease, transform 0.18s ease;
+    }
+
+    .rank-star.active {
+      color: var(--gold);
+      text-shadow: 0 0 16px rgba(255, 214, 107, 0.34);
+      transform: translateY(-1px);
+    }
+
+    .rank-caption {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-top: 2px;
+    }
+
+    .rank-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .rank-badge {
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: #eef8ff;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .rank-safe {
+      display: block;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+      margin-top: 8px;
+    }
+
+    .bar {
+      margin-top: 8px;
+      height: 10px;
+      width: 180px;
+      border-radius: 999px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      transition: width 0.12s linear;
+      background: linear-gradient(90deg, #ffaf6f, var(--red));
+      box-shadow: 0 0 18px rgba(255, 95, 120, 0.25);
+    }
+
+    .overlay {
+      display: grid;
+      place-items: center;
+      padding: calc(8px + var(--safe-top)) 8px calc(8px + var(--safe-bottom));
+      transition: opacity 0.24s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .risk-modal {
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 18px;
+      background: rgba(3, 8, 17, 0.56);
+      backdrop-filter: blur(8px);
+      z-index: 25;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+
+    .risk-modal.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .risk-dialog {
+      width: min(520px, calc(100vw - 28px));
+      padding: 18px;
+      border-radius: 26px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background:
+        radial-gradient(circle at top, rgba(106, 184, 255, 0.12), transparent 38%),
+        linear-gradient(180deg, rgba(10, 19, 36, 0.98), rgba(5, 10, 20, 0.96));
+      box-shadow: 0 28px 90px rgba(0,0,0,0.42);
+      display: grid;
+      gap: 14px;
+      text-align: center;
+    }
+
+    .risk-kicker {
+      justify-self: center;
+      display: inline-flex;
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(106, 184, 255, 0.16);
+      background: rgba(106, 184, 255, 0.08);
+      color: #dff3ff;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    .risk-title {
+      margin: 0;
+      font-size: clamp(26px, 4vw, 38px);
+      line-height: 1;
+      letter-spacing: -0.04em;
+    }
+
+    .risk-copy {
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.45;
+      margin: 0;
+    }
+
+    .risk-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .risk-metric {
+      padding: 12px;
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.07);
+      background: rgba(255,255,255,0.04);
+    }
+
+    .risk-metric span,
+    .risk-metric strong,
+    .risk-metric small {
+      display: block;
+    }
+
+    .risk-metric span {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      margin-bottom: 7px;
+    }
+
+    .risk-metric strong {
+      font-size: 26px;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .risk-metric small {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .risk-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .risk-actions .wheel-button {
+      min-height: 64px;
+      border-radius: 20px;
+      font-size: 16px;
+    }
+
+    .risk-actions .wheel-button span {
+      display: block;
+      font-size: 11px;
+      color: rgba(255,255,255,0.68);
+      margin-top: 4px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .risk-actions .wheel-button.primary span {
+      color: rgba(4,16,27,0.65);
+    }
+
+    .risk-note {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.38;
+    }
+
+    .panel {
+      width: min(1180px, calc(100vw - 16px));
+      height: min(820px, calc(100vh - 16px - var(--safe-top) - var(--safe-bottom)));
+      min-height: 0;
+      padding: 10px;
+      border-radius: 30px;
+      background:
+        linear-gradient(180deg, rgba(12, 21, 39, 0.96), rgba(6, 12, 24, 0.94));
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.42);
+      backdrop-filter: blur(16px);
+      position: relative;
+      overflow: hidden;
+      pointer-events: auto;
+    }
+
+    .panel::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 25% 15%, rgba(106, 184, 255, 0.14), transparent 35%),
+        radial-gradient(circle at 85% 10%, rgba(255, 95, 120, 0.08), transparent 28%);
+    }
+
+    .overlay-shell {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+      padding-right: 2px;
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.025);
+    }
+
+    .brand-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+      text-align: center;
+    }
+
+    .brand-logo {
+      display: none;
+    }
+
+    .brand-copy {
+      min-width: 0;
+    }
+
+    .brand-copy strong,
+    .brand-copy span {
+      display: block;
+    }
+
+    .brand-copy strong {
+      font-size: 28px;
+      letter-spacing: -0.03em;
+      text-transform: none;
+      white-space: nowrap;
+      font-weight: 800;
+    }
+
+    .brand-copy span {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .brand-chip {
+      display: none;
+    }
+
+    .menu-layout,
+    .game-over-layout {
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .surface {
+      border-radius: 26px;
+      border: 1px solid rgba(255,255,255,0.07);
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+    .start-panel {
+      width: min(560px, 100%);
+      margin: 0 auto;
+      padding: 10px 14px 10px;
+      display: grid;
+      align-content: start;
+      justify-items: center;
+      gap: 4px;
+      min-height: 0;
+      background:
+        radial-gradient(circle at top, rgba(106, 184, 255, 0.14), transparent 42%),
+        linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+    }
+
+    .panel-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      color: #dff3ff;
+      background: rgba(106, 184, 255, 0.08);
+      border: 1px solid rgba(106, 184, 255, 0.16);
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      justify-self: start;
+    }
+
+    .headline-wrap {
+      display: grid;
+      gap: 8px;
+      justify-items: center;
+      text-align: center;
+      width: 100%;
+    }
+
+    .headline {
+      margin: 0;
+      font-size: clamp(28px, 4.4vw, 52px);
+      line-height: 0.92;
+      letter-spacing: -0.07em;
+      white-space: nowrap;
+      width: 100%;
+      text-align: center;
+    }
+
+    .subtitle {
+      margin: 0;
+      max-width: 28ch;
+      width: 100%;
+      justify-self: center;
+      color: var(--muted);
+      font-size: clamp(12px, 0.95vw, 14px);
+      line-height: 1.18;
+      text-align: center;
+      text-wrap: balance;
+    }
+
+    .headline span {
+      display: inline;
+      color: var(--cyan);
+      text-shadow: 0 0 26px rgba(137, 227, 255, 0.28);
+    }
+
+    .hero-strip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 28px;
+      align-self: center;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .asset-image,
+    .logo-coin,
+    .ring-image {
+      display: block;
+      object-fit: contain;
+      filter: drop-shadow(0 12px 28px rgba(0, 0, 0, 0.22));
+    }
+
+    .logo-coin {
+      width: 30px;
+      height: 30px;
+      animation: floaty 5.8s ease-in-out infinite;
+    }
+
+    .enemy-coin {
+      width: 19px;
+      height: 19px;
+      animation: floaty 4.8s ease-in-out infinite;
+      animation-delay: -1.2s;
+    }
+
+    .ring-image {
+      width: 18px;
+      height: 18px;
+      opacity: 0.88;
+      animation: pulseRing 3.2s ease-in-out infinite;
+    }
+
+    .fallback {
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #04101b;
+      background: linear-gradient(135deg, var(--cyan), var(--blue));
+      border-radius: 50%;
+    }
+
+    .fallback.enemy {
+      color: white;
+      background: linear-gradient(135deg, #ff9e7d, var(--red));
+    }
+
+    .fallback.logo {
+      width: 78px;
+      height: 78px;
+      font-size: 24px;
+    }
+
+    .fallback.enemy.small {
+      width: 60px;
+      height: 60px;
+      font-size: 20px;
+    }
+
+    .fallback.ring {
+      width: 58px;
+      height: 58px;
+      font-size: 18px;
+    }
+
+    .rule-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 14px rgba(137, 227, 255, 0.4);
+      flex: 0 0 auto;
+    }
+
+    .rule-dot.red {
+      background: var(--red);
+      box-shadow: 0 0 14px rgba(255, 95, 120, 0.4);
+    }
+
+    .cta-block {
+      display: grid;
+      gap: 4px;
+      width: 100%;
+      margin-top: 0;
+    }
+
+    .start-button,
+    .secondary-button,
+    .ghost-button,
+    .fortune-button,
+    .wheel-button {
+      border-radius: 18px;
+      font: inherit;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .start-button {
+      border: 0;
+      width: 100%;
+      padding: 12px 14px;
+      background:
+        linear-gradient(135deg, rgba(255,255,255,0.96), rgba(137,227,255,0.96) 44%, rgba(106,184,255,0.92));
+      color: #04101b;
+      box-shadow: 0 20px 48px rgba(106, 184, 255, 0.22), inset 0 1px 0 rgba(255,255,255,0.72);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .start-button::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(120deg, transparent 20%, rgba(255,255,255,0.32), transparent 80%);
+      transform: translateX(-110%);
+      animation: ctaSweep 3.4s ease-in-out infinite;
+    }
+
+    .button-title {
+      display: block;
+      font-size: 20px;
+      line-height: 1;
+      position: relative;
+      z-index: 1;
+    }
+
+    .button-sub {
+      display: block;
+      margin-top: 3px;
+      color: rgba(4, 16, 27, 0.72);
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      position: relative;
+      z-index: 1;
+    }
+
+    .enter-hint {
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+      line-height: 1.45;
+    }
+
+    .start-menu-simple {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      justify-items: center;
+      align-items: center;
+      padding: 0;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .start-topbar {
+      position: absolute;
+      top: 16px;
+      right: 16px;
+      z-index: 3;
+    }
+
+    .wallet-badge {
+      min-width: 128px;
+      padding: 8px 11px;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+      text-align: right;
+    }
+
+    .wallet-badge strong,
+    .wallet-badge span {
+      display: block;
+    }
+
+    .wallet-badge strong {
+      font-size: 18px;
+      line-height: 1;
+      letter-spacing: -0.03em;
+      color: #f4fbff;
+    }
+
+    .wallet-badge span {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .start-wheel-block {
+      width: 100%;
+      display: grid;
+      justify-items: center;
+      gap: 5px;
+      padding: 0;
+    }
+
+    .start-wheel-copy {
+      display: grid;
+      gap: 3px;
+      text-align: center;
+      max-width: 31ch;
+    }
+
+    .start-wheel-copy strong {
+      font-size: 12px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .start-wheel-copy span {
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.14;
+    }
+
+    .wheel-shell.start-wheel {
+      width: 186px;
+      height: 186px;
+      margin: 0;
+      cursor: pointer;
+    }
+
+    .wheel-labels {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .wheel-sector-label {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 38px;
+      text-align: center;
+      color: #eff8ff;
+      font-size: 6px;
+      font-weight: 800;
+      line-height: 1.02;
+      text-shadow: 0 1px 8px rgba(0,0,0,0.4);
+      transform:
+        translate(-50%, -50%)
+        rotate(var(--angle))
+        translateY(-61px)
+        rotate(calc(-1 * var(--angle)));
+    }
+
+    .start-wheel-actions {
+      width: 100%;
+      display: grid;
+      justify-items: center;
+      gap: 6px;
+    }
+
+    .start-wheel-button {
+      min-width: 112px;
+      padding: 9px 12px;
+    }
+
+    .converter-panel,
+    .fortune-panel {
+      padding: 14px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .converter-panel {
+      min-height: 0;
+      align-content: start;
+    }
+
+    .compact-copy {
+      max-width: none;
+      width: 100%;
+      text-align: left;
+    }
+
+    .section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+    }
+
+    .section-title strong,
+    .fortune-copy strong,
+    .game-over-heading strong,
+    .wheel-result-title {
+      display: block;
+      font-size: 22px;
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+    }
+
+    .compact-copy strong,
+    .compact-copy span {
+      width: 100%;
+    }
+
+    .compact-copy .label {
+      text-align: left;
+    }
+
+    .compact-copy strong {
+      text-align: center;
+      padding-left: 160px;
+    }
+
+    .compact-copy > span:last-child {
+      text-align: center;
+      padding-left: 210px;
+    }
+
+    .section-title span,
+    .fortune-copy span,
+    .wheel-copy,
+    .game-over-copy {
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .rate-pill {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: #eef8ff;
+      white-space: nowrap;
+      font-size: 13px;
+    }
+
+    .converter-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .info-box {
+      min-height: 76px;
+      padding: 10px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .info-box strong,
+    .info-box span,
+    .info-box small {
+      display: block;
+    }
+
+    .info-box strong {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .info-box span {
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1;
+      margin-bottom: 6px;
+    }
+
+    .info-box small {
+      color: var(--muted);
+      font-size: 10px;
+      line-height: 1.22;
+    }
+
+    .converter-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 170px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .input-box {
+      padding: 10px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      display: grid;
+      gap: 8px;
+    }
+
+    .input-box label {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .score-input {
+      width: 100%;
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      padding: 12px 14px;
+      font: inherit;
+      font-size: 20px;
+      font-weight: 800;
+      outline: none;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .scheme-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 54px 160px;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .scheme-arrow {
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,0.06);
+      background: rgba(255,255,255,0.03);
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      color: var(--cyan);
+    }
+
+    .score-input:focus {
+      border-color: rgba(137, 227, 255, 0.42);
+      box-shadow: 0 0 0 3px rgba(137, 227, 255, 0.08);
+    }
+
+    .input-help {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.25;
+    }
+
+    .result-box {
+      padding: 12px;
+      border-radius: 18px;
+      background: rgba(106, 184, 255, 0.06);
+      border: 1px solid rgba(106, 184, 255, 0.12);
+      display: grid;
+      align-content: center;
+      gap: 6px;
+      text-align: center;
+    }
+
+    .result-box strong {
+      color: var(--muted);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .result-box span {
+      font-size: 30px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .converter-actions {
+      display: block;
+      width: 100%;
+    }
+
+    .secondary-button,
+    .ghost-button,
+    .fortune-button,
+    .wheel-button {
+      padding: 14px 16px;
+    }
+
+    .secondary-button {
+      border: 0;
+      display: block;
+      width: 100%;
+      color: #04101b;
+      background: linear-gradient(135deg, var(--gold), #fff0bf);
+      box-shadow: 0 14px 34px rgba(255, 214, 107, 0.18);
+    }
+
+    .secondary-button:disabled {
+      cursor: not-allowed;
+      opacity: 0.45;
+      box-shadow: none;
+    }
+
+    .ghost-button {
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      flex: 0 0 auto;
+    }
+
+    .fortune-panel {
+      min-height: 0;
+      grid-template-rows: auto auto auto;
+      background:
+        radial-gradient(circle at top right, rgba(255, 95, 120, 0.12), transparent 30%),
+        linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      align-content: start;
+    }
+
+    .fortune-stage {
+      min-height: 154px;
+      border-radius: 22px;
+      border: 1px solid rgba(255,255,255,0.07);
+      background:
+        radial-gradient(circle at center, rgba(255,255,255,0.08), transparent 45%),
+        linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.02));
+      display: grid;
+      place-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .case-art {
+      width: min(100%, 520px);
+      height: 112px;
+      position: relative;
+      display: grid;
+      place-items: center;
+      animation: floaty 5s ease-in-out infinite;
+    }
+
+    .case-body {
+      position: absolute;
+      inset: 30px 44px 8px;
+      border-radius: 18px;
+      background:
+        linear-gradient(180deg, rgba(32, 53, 86, 0.95), rgba(13, 24, 42, 0.98));
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: 0 18px 35px rgba(0,0,0,0.25);
+    }
+
+    .case-lid {
+      position: absolute;
+      inset: 4px 28px 42px;
+      border-radius: 18px;
+      background:
+        linear-gradient(180deg, rgba(58, 91, 138, 0.98), rgba(24, 40, 68, 0.98));
+      border: 1px solid rgba(255,255,255,0.12);
+      transform: perspective(500px) rotateX(24deg);
+      transform-origin: bottom center;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.14);
+    }
+
+    .case-glow {
+      position: absolute;
+      inset: 18px 60px 24px;
+      border-radius: 18px;
+      background: radial-gradient(circle at center, rgba(137, 227, 255, 0.22), transparent 58%);
+      pointer-events: none;
+    }
+
+    .case-logo {
+      position: absolute;
+      left: 50%;
+      top: 52%;
+      transform: translate(-50%, -50%);
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: #eef8ff;
+      text-shadow: 0 6px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .case-seal {
+      position: absolute;
+      right: 36px;
+      top: 14px;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #ff7b92, #da314d);
+      border: 2px solid rgba(255,255,255,0.18);
+      box-shadow: 0 12px 20px rgba(255, 95, 120, 0.28);
+    }
+
+    .fortune-touch {
+      position: absolute;
+      right: 18px;
+      bottom: 18px;
+      width: 42px;
+      height: 42px;
+      opacity: 0.78;
+      animation: pulseRing 3.1s ease-in-out infinite;
+    }
+
+    .fortune-copy {
+      display: grid;
+      gap: 4px;
+      max-width: 42ch;
+    }
+
+    .fortune-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 11px;
+      flex-wrap: wrap;
+    }
+
+    .fortune-badge {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255, 95, 120, 0.08);
+      border: 1px solid rgba(255, 95, 120, 0.16);
+      color: #ffe5ea;
+      white-space: nowrap;
+    }
+
+    .fortune-button {
+      border: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.04));
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,0.08);
+      width: 100%;
+      align-self: end;
+      margin-top: auto;
+    }
+
+    .fortune-button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .fortune-modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      padding: calc(18px + var(--safe-top)) 18px calc(18px + var(--safe-bottom));
+      display: grid;
+      place-items: center;
+      background: rgba(3, 8, 17, 0.62);
+      backdrop-filter: blur(8px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    .fortune-modal.open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .fortune-dialog {
+      width: min(460px, 100%);
+      padding: 18px;
+      border-radius: 26px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background:
+        radial-gradient(circle at top, rgba(106, 184, 255, 0.16), transparent 32%),
+        linear-gradient(180deg, rgba(10, 19, 35, 0.97), rgba(4, 9, 18, 0.96));
+      box-shadow: 0 30px 90px rgba(0,0,0,0.42);
+      text-align: center;
+    }
+
+    .wheel-head {
+      display: grid;
+      gap: 8px;
+      justify-items: center;
+    }
+
+    .wheel-shell {
+      width: 250px;
+      height: 250px;
+      margin: 18px auto 16px;
+      border-radius: 50%;
+      padding: 12px;
+      background:
+        radial-gradient(circle, rgba(255,255,255,0.08), transparent 60%),
+        linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .wheel-shell::before {
+      content: "";
+      position: absolute;
+      top: -4px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-left: 11px solid transparent;
+      border-right: 11px solid transparent;
+      border-top: 18px solid #fff1c2;
+      filter: drop-shadow(0 0 10px rgba(255, 214, 107, 0.35));
+      z-index: 3;
+    }
+
+    .wheel-disc {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      border: 1px solid rgba(255,255,255,0.09);
+      position: relative;
+      overflow: hidden;
+      background:
+        conic-gradient(
+          #75c6ff 0deg 45deg,
+          #93e7ff 45deg 90deg,
+          #57beff 90deg 135deg,
+          #7ea4ff 135deg 180deg,
+          #ffd97e 180deg 225deg,
+          #ff7e92 225deg 270deg,
+          #6d8bff 270deg 315deg,
+          #273452 315deg 360deg
+        );
+      transition: transform 3.4s cubic-bezier(0.17, 0.67, 0.18, 1);
+      transform: rotate(0deg);
+    }
+
+    .wheel-result {
+      padding: 9px 11px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.06);
+      min-height: 56px;
+      display: grid;
+      gap: 4px;
+      align-content: center;
+    }
+
+    .wheel-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .wheel-button {
+      flex: 1 1 0;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+    }
+
+    .wheel-button.primary {
+      border: 0;
+      color: #04101b;
+      background: linear-gradient(135deg, var(--gold), #fff0bf);
+    }
+
+    .wheel-result-title {
+      font-size: 13px;
+    }
+
+    .wheel-copy {
+      font-size: 11px;
+      line-height: 1.22;
+    }
+
+    .wheel-center {
+      position: absolute;
+      inset: 28%;
+      z-index: 2;
+      border-radius: 50%;
+      background:
+        radial-gradient(circle, rgba(255,255,255,0.08), transparent 56%),
+        linear-gradient(180deg, rgba(7, 14, 27, 0.98), rgba(8, 14, 27, 0.94));
+      border: 1px solid rgba(255,255,255,0.08);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 800;
+      color: #eef8ff;
+      text-align: center;
+      line-height: 1.3;
+      padding: 10px;
+      pointer-events: none;
+    }
+
+    .wheel-button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .game-over-layout {
+      width: min(560px, 100%);
+      margin: 0 auto;
+      min-height: 0;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      gap: 12px;
+      padding: 8px 0;
+    }
+
+    .game-over-panel {
+      width: 100%;
+      padding: 14px 16px;
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+      border-radius: 26px;
+      border: 1px solid rgba(255,255,255,0.07);
+      background:
+        radial-gradient(circle at top, rgba(106, 184, 255, 0.14), transparent 42%),
+        linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+    }
+
+    .game-over-heading {
+      display: grid;
+      gap: 8px;
+      justify-items: center;
+      text-align: center;
+      max-width: 30ch;
+    }
+
+    .game-over-heading strong {
+      font-size: clamp(34px, 5.8vw, 56px);
+      line-height: 0.94;
+      letter-spacing: -0.05em;
+      text-wrap: balance;
+    }
+
+    .game-over-copy {
+      max-width: 28ch;
+      color: rgba(245, 251, 255, 0.74);
+      font-size: 14px;
+      line-height: 1.35;
+      text-wrap: balance;
+    }
+
+    .game-over-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+
+    .stat-box {
+      padding: 14px;
+      min-height: 122px;
+      border-radius: 22px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.075);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      align-content: stretch;
+      text-align: center;
+      gap: 8px;
+    }
+
+    .stat-box span,
+    .stat-box strong,
+    .stat-box small {
+      display: block;
+    }
+
+    .stat-box span {
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+    }
+
+    .stat-box strong {
+      align-self: center;
+      font-size: clamp(34px, 4vw, 52px);
+      line-height: 0.95;
+      letter-spacing: -0.04em;
+    }
+
+    .stat-box small {
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.3;
+    }
+
+    .menu-actions {
+      display: grid;
+      gap: 10px;
+      width: 100%;
+    }
+
+    .menu-actions .start-button,
+    .menu-actions .ghost-button {
+      min-height: 0;
+      border-radius: 22px;
+    }
+
+    .menu-actions .start-button {
+      display: grid;
+      place-items: center;
+      align-content: center;
+      padding: 14px 16px;
+    }
+
+    .menu-actions .ghost-button {
+      display: grid;
+      place-items: center;
+      padding: 14px 16px;
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .result-hint {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      max-width: 30ch;
+    }
+
+    .flash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at center, rgba(255,255,255,0.18), transparent 50%);
+      transition: opacity 0.18s ease;
+    }
+
+    .flash.active {
+      opacity: 1;
+    }
+
+    @keyframes ctaSweep {
+      0%, 12% {
+        transform: translateX(-115%);
+      }
+      35%, 100% {
+        transform: translateX(120%);
+      }
+    }
+
+    @keyframes floaty {
+      0%, 100% {
+        transform: translateY(0px);
+      }
+      50% {
+        transform: translateY(-8px);
+      }
+    }
+
+    @keyframes pulseRing {
+      0%, 100% {
+        transform: scale(0.96);
+        opacity: 0.68;
+      }
+      50% {
+        transform: scale(1.05);
+        opacity: 0.94;
+      }
+    }
+
+    @media (max-width: 980px) {
+      .menu-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .meta-column {
+        grid-template-rows: auto auto;
+      }
+
+      .panel {
+        height: calc(100vh - 12px - var(--safe-top) - var(--safe-bottom));
+        width: calc(100vw - 12px);
+      }
+
+      .game-over-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .hud {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: calc(10px + var(--safe-top)) 10px calc(10px + var(--safe-bottom));
+      }
+
+      .card {
+        min-width: 0;
+        width: 100%;
+        padding: 9px 10px;
+        border-radius: 16px;
+        background: rgba(10, 19, 36, 0.28);
+        border-color: rgba(255,255,255,0.05);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
+        backdrop-filter: blur(8px);
+      }
+
+      .bar {
+        width: 100%;
+      }
+
+      .hud-card.score-card {
+        order: 1;
+      }
+
+      .hud-card.energy-card {
+        grid-column: 2;
+        grid-row: 1;
+        order: 2;
+      }
+
+      .hud-card.shield-card {
+        display: none;
+      }
+
+      .hud-card.best-card {
+        grid-column: 1;
+        grid-row: 2;
+        order: 3;
+      }
+
+      .hud-card.rank-card {
+        grid-column: 2;
+        grid-row: 2;
+        order: 4;
+      }
+
+      .panel {
+        min-height: 0;
+        height: calc(100vh - 8px - var(--safe-top) - var(--safe-bottom));
+        width: calc(100vw - 8px);
+        border-radius: 24px;
+        padding: 8px;
+      }
+
+      .header-brand,
+      .start-panel,
+      .converter-panel,
+      .fortune-panel {
+        padding: 12px;
+      }
+
+      .start-panel {
+        width: min(100%, 390px);
+        padding: 54px 12px 10px;
+        gap: 4px;
+      }
+
+      .brand-copy strong {
+        font-size: 24px;
+      }
+
+      .brand-copy span,
+      .brand-chip {
+        font-size: 11px;
+      }
+
+      .headline {
+        font-size: clamp(26px, 12vw, 48px);
+      }
+
+      .subtitle {
+        font-size: 12px;
+        max-width: 24ch;
+        line-height: 1.12;
+      }
+
+      .hero-strip {
+        min-height: 32px;
+        gap: 10px;
+      }
+
+      .logo-coin {
+        width: 30px;
+        height: 30px;
+      }
+
+      .enemy-coin,
+      .ring-image {
+        width: 18px;
+        height: 18px;
+      }
+
+      .converter-form {
+        grid-template-columns: 1fr;
+      }
+
+      .converter-grid,
+      .scheme-row {
+        grid-template-columns: 1fr;
+      }
+
+      .converter-actions,
+      .wheel-actions,
+      .menu-actions,
+      .fortune-meta,
+      .section-title,
+      .converter-summary {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .game-over-stats,
+      .menu-actions {
+        grid-template-columns: 1fr;
+      }
+
+      .fortune-stage {
+        min-height: 132px;
+      }
+
+      .case-art {
+        width: min(100%, 280px);
+      }
+
+      .fortune-coin {
+        width: 94px;
+        height: 94px;
+      }
+
+      .wheel-shell {
+        width: 220px;
+        height: 220px;
+      }
+
+      .wheel-shell.start-wheel {
+        width: min(50vw, 172px);
+        height: min(50vw, 172px);
+      }
+
+      .start-topbar {
+        top: 10px;
+        right: 10px;
+      }
+
+      .wallet-badge {
+        min-width: 92px;
+        padding: 6px 9px;
+        border-radius: 16px;
+      }
+
+      .wallet-badge strong {
+        font-size: 15px;
+      }
+
+      .wallet-badge span {
+        font-size: 8px;
+        margin-top: 2px;
+      }
+
+      .wheel-sector-label {
+        width: 40px;
+        font-size: 6px;
+        transform:
+          translate(-50%, -50%)
+          rotate(var(--angle))
+          translateY(-62px)
+          rotate(calc(-1 * var(--angle)));
+      }
+
+      .start-wheel-copy {
+        max-width: 25ch;
+        gap: 2px;
+      }
+
+      .start-wheel-copy strong {
+        font-size: 11px;
+      }
+
+      .start-wheel-copy span {
+        font-size: 10px;
+        line-height: 1.08;
+      }
+
+      .wheel-result {
+        min-height: 0;
+        padding: 8px 10px;
+      }
+
+      .wheel-result-title {
+        font-size: 12px;
+      }
+
+      .wheel-copy {
+        font-size: 10px;
+        line-height: 1.15;
+      }
+
+      .start-wheel-button {
+        min-width: 104px;
+        padding: 8px 10px;
+      }
+
+      .button-title {
+        font-size: 18px;
+      }
+
+      .button-sub {
+        font-size: 9px;
+        letter-spacing: 0.14em;
+      }
+
+      .value {
+        font-size: clamp(18px, 7vw, 28px);
+      }
+
+      .value.small {
+        font-size: clamp(15px, 5vw, 22px);
+      }
+
+      .label {
+        font-size: 9px;
+        margin-bottom: 5px;
+      }
+
+      .rank-stars {
+        gap: 3px;
+        margin-bottom: 6px;
+      }
+
+      .rank-star {
+        font-size: 14px;
+      }
+
+      .rank-meta {
+        gap: 6px;
+        align-items: center;
+      }
+
+      .rank-badge {
+        padding: 4px 7px;
+        font-size: 8px;
+      }
+
+      .rank-caption {
+        font-size: 9px;
+      }
+
+      .rank-safe {
+        font-size: 10px;
+        line-height: 1.2;
+      }
+
+      .card.rank-card .value.small {
+        font-size: 13px;
+      }
+
+      .bar {
+        height: 8px;
+        margin-top: 7px;
+      }
+
+      .risk-metrics,
+      .risk-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 430px) {
+      .overlay {
+        padding: calc(6px + var(--safe-top)) 6px calc(6px + var(--safe-bottom));
+      }
+
+      .panel {
+        width: calc(100vw - 6px);
+        height: calc(100vh - 6px - var(--safe-top) - var(--safe-bottom));
+        padding: 6px;
+        border-radius: 22px;
+      }
+
+      .start-panel {
+        width: min(100%, 360px);
+        padding: 52px 10px 8px;
+      }
+
+      .headline {
+        font-size: clamp(24px, 11vw, 42px);
+      }
+
+      .subtitle {
+        max-width: 22ch;
+        font-size: 11px;
+      }
+
+      .wheel-shell.start-wheel {
+        width: min(47vw, 154px);
+        height: min(47vw, 154px);
+      }
+
+      .wheel-sector-label {
+        width: 34px;
+        font-size: 5px;
+        transform:
+          translate(-50%, -50%)
+          rotate(var(--angle))
+          translateY(-52px)
+          rotate(calc(-1 * var(--angle)));
+      }
+
+      .wheel-center {
+        font-size: 10px;
+      }
+
+      .card {
+        padding: 8px 9px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="hud">
+    <div class="card hud-card score-card">
+      <span class="label">СЧЁТ</span>
+      <div class="value" id="scoreValue">0</div>
+    </div>
+    <div class="card hud-card shield-card">
+      <span class="label">ЗАЩИТЫ</span>
+      <div class="value small shield-value" id="shieldValue">0</div>
+    </div>
+    <div class="card hud-card best-card">
+      <span class="label">ЛУЧШИЙ РЕЗУЛЬТАТ</span>
+      <div class="value small" id="bestValue">0</div>
+    </div>
+    <div class="card hud-card rank-card">
+      <span class="label">РЕЙТИНГ</span>
+      <div class="rank-stars" id="rankStars">
+        <span class="rank-star">★</span>
+        <span class="rank-star">★</span>
+        <span class="rank-star">★</span>
+        <span class="rank-star">★</span>
+        <span class="rank-star">★</span>
+      </div>
+      <div class="rank-meta">
+        <div class="value small" id="rankValue">0 / 5</div>
+        <span class="rank-badge" id="rankBadge">0%</span>
+      </div>
+      <span class="rank-caption" id="rankCaption">Базовый уровень</span>
+      <span class="rank-safe" id="rankSafe">Несгораемая сумма: 0</span>
+    </div>
+    <div class="card hud-card energy-card">
+      <span class="label">ЭНЕРГИЯ</span>
+      <div class="value small" id="energyLabel">0%</div>
+      <div class="bar">
+        <div class="bar-fill" id="energyFill"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="panel">
+      <div class="overlay-shell" id="overlayContent"></div>
+    </div>
+  </div>
+
+  <div class="fortune-modal" id="fortuneModal" aria-hidden="true">
+    <div class="fortune-dialog">
+      <div class="wheel-head">
+        <div class="panel-kicker">Колесо фортуны</div>
+        <div class="wheel-copy">Крути бонус-кейс и забирай награду для профиля или следующего забега.</div>
+      </div>
+      <div class="wheel-shell">
+        <div class="wheel-disc" id="wheelDisc">
+          <div class="wheel-center">БОНУС<br>КЕЙС</div>
+        </div>
+      </div>
+      <div class="wheel-result" id="wheelResultBox">
+        <div class="wheel-result-title">Готово к вращению</div>
+        <div class="wheel-copy" id="wheelResultCopy">Доступные награды: MTCoin, защита, бонус серии и усиление обмена.</div>
+      </div>
+      <div class="wheel-actions">
+        <button class="wheel-button primary" id="spinWheelButton">КРУТИТЬ</button>
+        <button class="wheel-button" id="closeWheelButton">ЗАКРЫТЬ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="flash" id="flash"></div>
+
+  <script>
+    const STORAGE_KEYS = {
+      best: "token-rush-best-score",
+      scoreBank: "token-rush-score-bank",
+      mtcoin: "token-rush-mtcoin",
+      exchangeMultiplier: "token-rush-exchange-multiplier",
+      shields: "token-rush-shields",
+      comboBoost: "token-rush-combo-boost",
+      wheelSpins: "token-rush-wheel-spins",
+      wheelReward: "token-rush-wheel-reward",
+      lastFreeSpinDate: "token-rush-last-free-spin-date",
+      cashbackRate: "token-rush-cashback-rate",
+      cashbackUntil: "token-rush-cashback-until",
+      rewardBoost: "token-rush-reward-boost",
+      commissionBonus: "token-rush-commission-bonus",
+      partnerCashback: "token-rush-partner-cashback",
+      partnerCashbackUntil: "token-rush-partner-cashback-until",
+      categoryBonus: "token-rush-category-bonus",
+      categoryUntil: "token-rush-category-until",
+      promoLabel: "token-rush-promo-label",
+      promoBonus: "token-rush-promo-bonus",
+      promoUntil: "token-rush-promo-until"
+    };
+
+    const PROMO_LABELS = [
+      "Весенний бонус",
+      "Партнёрский буст",
+      "Городской cashback",
+      "Weekend promo"
+    ];
+
+    const WHEEL_REWARDS = [
+      {
+        key: "cashback-2",
+        label: "2% кэшбэка на 24ч",
+        description: "На 24 часа включён 2% кэшбэк на выдачу MTCoin.",
+        apply(profile) {
+          profile.cashbackRate = 0.02;
+          profile.cashbackUntil = Date.now() + 24 * 60 * 60 * 1000;
+        }
+      },
+      {
+        key: "reward-plus-10",
+        label: "+10% к награде",
+        description: "Следующая выдача MTCoin увеличится на 10%.",
+        apply(profile) {
+          profile.rewardBoost = 0.1;
+        }
+      },
+      {
+        key: "mtcoin-1",
+        label: "+1 MTCoin",
+        description: "На кошелёк зачислен 1 MTCoin.",
+        apply(profile) {
+          grantMtcoinReward(1);
+        }
+      },
+      {
+        key: "fee-down",
+        label: "Снижение комиссии",
+        description: "Следующая выдача получит дополнительный бонус 5%.",
+        apply(profile) {
+          profile.commissionBonus = 0.05;
+        }
+      },
+      {
+        key: "promo",
+        label: "Акция дня",
+        description: "Включена временная акция с дополнительным бонусом.",
+        apply(profile) {
+          const promoLabel = PROMO_LABELS[Math.floor(Math.random() * PROMO_LABELS.length)];
+          profile.promoLabel = promoLabel;
+          profile.promoBonus = 0.07;
+          profile.promoUntil = Date.now() + 72 * 60 * 60 * 1000;
+        }
+      },
+      {
+        key: "partner-cashback",
+        label: "+5% у партнёров",
+        description: "На 7 дней включён дополнительный партнёрский кэшбэк 5%.",
+        apply(profile) {
+          profile.partnerCashback = 0.05;
+          profile.partnerCashbackUntil = Date.now() + 7 * 24 * 60 * 60 * 1000;
+        }
+      },
+      {
+        key: "extra-category",
+        label: "Доп. категория",
+        description: "На неделю открыта дополнительная категория с бонусом 3%.",
+        apply(profile) {
+          profile.categoryBonus = 0.03;
+          profile.categoryUntil = Date.now() + 7 * 24 * 60 * 60 * 1000;
+        }
+      },
+      {
+        key: "empty",
+        label: "Без награды",
+        description: "В этот раз без бонуса, но следующий кейс уже ждёт.",
+        apply() {}
+      }
+    ];
+
+    const RANK_LEVELS = [
+      { threshold: 400, stars: 1, safeScore: 400, safePercent: 20, enemySpawnBoost: 0.02, enemySpeedBoost: 2, collectiblePenalty: 0, collectibleInterval: 1.02, maxEnemies: 8, burstChance: 0, accelBoost: 0.15, radiusBoost: 0 },
+      { threshold: 800, stars: 2, safeScore: 800, safePercent: 40, enemySpawnBoost: 0.18, enemySpeedBoost: 12, collectiblePenalty: 2, collectibleInterval: 1.18, maxEnemies: 10, burstChance: 0.1, accelBoost: 0.8, radiusBoost: 1 },
+      { threshold: 1200, stars: 3, safeScore: 1200, safePercent: 60, enemySpawnBoost: 0.48, enemySpeedBoost: 32, collectiblePenalty: 4, collectibleInterval: 1.42, maxEnemies: 13, burstChance: 0.24, accelBoost: 1.8, radiusBoost: 2 },
+      { threshold: 1600, stars: 4, safeScore: 1600, safePercent: 80, enemySpawnBoost: 0.82, enemySpeedBoost: 58, collectiblePenalty: 6, collectibleInterval: 1.78, maxEnemies: 17, burstChance: 0.46, accelBoost: 3.1, radiusBoost: 4 },
+      { threshold: 2000, stars: 5, safeScore: 2000, safePercent: 100, enemySpawnBoost: 1.18, enemySpeedBoost: 92, collectiblePenalty: 8, collectibleInterval: 2.18, maxEnemies: 21, burstChance: 0.72, accelBoost: 4.9, radiusBoost: 6 }
+    ];
+
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+
+    const scoreValue = document.getElementById("scoreValue");
+    const shieldValue = document.getElementById("shieldValue");
+    const bestValue = document.getElementById("bestValue");
+    const rankStars = document.getElementById("rankStars");
+    const rankValue = document.getElementById("rankValue");
+    const rankBadge = document.getElementById("rankBadge");
+    const rankCaption = document.getElementById("rankCaption");
+    const rankSafe = document.getElementById("rankSafe");
+    const energyLabel = document.getElementById("energyLabel");
+    const energyFill = document.getElementById("energyFill");
+    const overlay = document.getElementById("overlay");
+    const overlayContent = document.getElementById("overlayContent");
+    const fortuneModal = document.getElementById("fortuneModal");
+    const wheelDisc = document.getElementById("wheelDisc");
+    const spinWheelButton = document.getElementById("spinWheelButton");
+    const closeWheelButton = document.getElementById("closeWheelButton");
+    const wheelResultBox = document.getElementById("wheelResultBox");
+    const wheelResultCopy = document.getElementById("wheelResultCopy");
+    const flash = document.getElementById("flash");
+
+    const assets = {
+      logo: createImage("mtbank-logo.png"),
+      collectible: createImage("photo1.png"),
+      enemy: createImage("photo2.png"),
+      player: createImage("photo3.png")
+    };
+
+    const profile = {
+      best: Number(localStorage.getItem(STORAGE_KEYS.best) || 0),
+      scoreBank: Number(localStorage.getItem(STORAGE_KEYS.scoreBank) || 0),
+      mtcoin: Number(localStorage.getItem(STORAGE_KEYS.mtcoin) || 0),
+      exchangeMultiplier: Number(localStorage.getItem(STORAGE_KEYS.exchangeMultiplier) || 1),
+      shields: Number(localStorage.getItem(STORAGE_KEYS.shields) || 0),
+      comboBoost: Number(localStorage.getItem(STORAGE_KEYS.comboBoost) || 0),
+      wheelSpins: Number(localStorage.getItem(STORAGE_KEYS.wheelSpins) || 1),
+      lastWheelReward: localStorage.getItem(STORAGE_KEYS.wheelReward) || "",
+      lastFreeSpinDate: localStorage.getItem(STORAGE_KEYS.lastFreeSpinDate) || "",
+      cashbackRate: Number(localStorage.getItem(STORAGE_KEYS.cashbackRate) || 0),
+      cashbackUntil: Number(localStorage.getItem(STORAGE_KEYS.cashbackUntil) || 0),
+      rewardBoost: Number(localStorage.getItem(STORAGE_KEYS.rewardBoost) || 0),
+      commissionBonus: Number(localStorage.getItem(STORAGE_KEYS.commissionBonus) || 0),
+      partnerCashback: Number(localStorage.getItem(STORAGE_KEYS.partnerCashback) || 0),
+      partnerCashbackUntil: Number(localStorage.getItem(STORAGE_KEYS.partnerCashbackUntil) || 0),
+      categoryBonus: Number(localStorage.getItem(STORAGE_KEYS.categoryBonus) || 0),
+      categoryUntil: Number(localStorage.getItem(STORAGE_KEYS.categoryUntil) || 0),
+      promoLabel: localStorage.getItem(STORAGE_KEYS.promoLabel) || "",
+      promoBonus: Number(localStorage.getItem(STORAGE_KEYS.promoBonus) || 0),
+      promoUntil: Number(localStorage.getItem(STORAGE_KEYS.promoUntil) || 0)
+    };
+
+    const state = {
+      width: 0,
+      height: 0,
+      dpr: 1,
+      running: false,
+      over: true,
+      menuScreen: "start",
+      score: 0,
+      combo: 1,
+      energy: 0,
+      time: 0,
+      lastTime: 0,
+      spawnTimer: 0,
+      collectibleTimer: 0,
+      comboTimer: 0,
+      shake: 0,
+      animationId: 0,
+      runSettled: false,
+      securedScore: 0,
+      wheelRotation: 0,
+      wheelSpinning: false,
+      exchangeDraft: "",
+      player: {
+        x: 0,
+        y: 0,
+        targetX: 0,
+        targetY: 0,
+        radius: 26,
+        trail: []
+      },
+      input: {
+        pointerActive: false,
+        x: 0,
+        y: 0,
+        keys: new Set()
+      },
+      collectibles: [],
+      enemies: [],
+      particles: [],
+      shockwaves: []
+    };
+
+    function saveProfile() {
+      cleanupExpiredWheelBonuses();
+      localStorage.setItem(STORAGE_KEYS.best, String(profile.best));
+      localStorage.setItem(STORAGE_KEYS.scoreBank, String(profile.scoreBank));
+      localStorage.setItem(STORAGE_KEYS.mtcoin, String(profile.mtcoin));
+      localStorage.setItem(STORAGE_KEYS.exchangeMultiplier, String(profile.exchangeMultiplier));
+      localStorage.setItem(STORAGE_KEYS.shields, String(profile.shields));
+      localStorage.setItem(STORAGE_KEYS.comboBoost, String(profile.comboBoost));
+      localStorage.setItem(STORAGE_KEYS.wheelSpins, String(profile.wheelSpins));
+      localStorage.setItem(STORAGE_KEYS.wheelReward, profile.lastWheelReward);
+      localStorage.setItem(STORAGE_KEYS.lastFreeSpinDate, profile.lastFreeSpinDate);
+      localStorage.setItem(STORAGE_KEYS.cashbackRate, String(profile.cashbackRate));
+      localStorage.setItem(STORAGE_KEYS.cashbackUntil, String(profile.cashbackUntil));
+      localStorage.setItem(STORAGE_KEYS.rewardBoost, String(profile.rewardBoost));
+      localStorage.setItem(STORAGE_KEYS.commissionBonus, String(profile.commissionBonus));
+      localStorage.setItem(STORAGE_KEYS.partnerCashback, String(profile.partnerCashback));
+      localStorage.setItem(STORAGE_KEYS.partnerCashbackUntil, String(profile.partnerCashbackUntil));
+      localStorage.setItem(STORAGE_KEYS.categoryBonus, String(profile.categoryBonus));
+      localStorage.setItem(STORAGE_KEYS.categoryUntil, String(profile.categoryUntil));
+      localStorage.setItem(STORAGE_KEYS.promoLabel, profile.promoLabel);
+      localStorage.setItem(STORAGE_KEYS.promoBonus, String(profile.promoBonus));
+      localStorage.setItem(STORAGE_KEYS.promoUntil, String(profile.promoUntil));
+    }
+
+    function cleanupExpiredWheelBonuses() {
+      const now = Date.now();
+      if (profile.cashbackUntil && profile.cashbackUntil < now) {
+        profile.cashbackRate = 0;
+        profile.cashbackUntil = 0;
+      }
+      if (profile.partnerCashbackUntil && profile.partnerCashbackUntil < now) {
+        profile.partnerCashback = 0;
+        profile.partnerCashbackUntil = 0;
+      }
+      if (profile.categoryUntil && profile.categoryUntil < now) {
+        profile.categoryBonus = 0;
+        profile.categoryUntil = 0;
+      }
+      if (profile.promoUntil && profile.promoUntil < now) {
+        profile.promoLabel = "";
+        profile.promoBonus = 0;
+        profile.promoUntil = 0;
+      }
+    }
+
+    function getActiveCashbackRate() {
+      cleanupExpiredWheelBonuses();
+      return (profile.cashbackRate || 0) + (profile.partnerCashback || 0) + (profile.categoryBonus || 0);
+    }
+
+    function getActiveRewardBonus() {
+      cleanupExpiredWheelBonuses();
+      return (profile.rewardBoost || 0) + (profile.commissionBonus || 0) + (profile.promoBonus || 0);
+    }
+
+    function getTodaySpinKey() {
+      return new Date().toLocaleDateString("sv-SE");
+    }
+
+    function hasFreeDailySpin() {
+      return profile.lastFreeSpinDate !== getTodaySpinKey();
+    }
+
+    function canAffordPaidSpin() {
+      return profile.mtcoin >= 50;
+    }
+
+    function canUseWheel() {
+      return hasFreeDailySpin() || canAffordPaidSpin();
+    }
+
+    function consumeOneTimeRewardBonuses() {
+      profile.rewardBoost = 0;
+      profile.commissionBonus = 0;
+      profile.promoLabel = "";
+      profile.promoBonus = 0;
+      profile.promoUntil = 0;
+    }
+
+    function grantMtcoinReward(baseAmount) {
+      const boostedAmount = Math.max(1, Math.floor(baseAmount * (1 + getActiveRewardBonus())));
+      profile.mtcoin += boostedAmount;
+      consumeOneTimeRewardBonuses();
+      saveProfile();
+      return boostedAmount;
+    }
+
+    function createImage(src) {
+      const image = new Image();
+      const asset = { image, loaded: false, failed: false, src };
+      image.onload = () => {
+        asset.loaded = true;
+        rerenderMenusIfVisible();
+      };
+      image.onerror = () => {
+        asset.failed = true;
+        rerenderMenusIfVisible();
+      };
+      image.src = src;
+      return asset;
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function addScore(amount) {
+      state.score = clamp(state.score + amount, 0, 2000);
+    }
+
+    function random(min, max) {
+      return Math.random() * (max - min) + min;
+    }
+
+    function distance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function resize() {
+      state.width = window.innerWidth;
+      state.height = window.innerHeight;
+      state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = state.width * state.dpr;
+      canvas.height = state.height * state.dpr;
+      canvas.style.width = state.width + "px";
+      canvas.style.height = state.height + "px";
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+      if (!state.running) {
+        state.player.x = state.width / 2;
+        state.player.y = state.height / 2;
+        state.player.targetX = state.player.x;
+        state.player.targetY = state.player.y;
+        render();
+      }
+    }
+
+    function updateHud() {
+      const tier = getCurrentRankTier();
+      const config = getRankConfig(tier);
+      scoreValue.textContent = Math.floor(state.score);
+      shieldValue.textContent = String(profile.shields);
+      bestValue.textContent = String(profile.best);
+      rankValue.textContent = tier + " / 5";
+      if (rankBadge) {
+        rankBadge.textContent = (config ? config.safePercent : 0) + "%";
+      }
+      rankCaption.textContent = tier > 0 ? "Уровень " + tier + " из 5" : "Базовый уровень";
+      if (rankSafe) {
+        rankSafe.textContent = "Несгораемая сумма: " + state.securedScore;
+      }
+      Array.from(rankStars.children).forEach((star, index) => {
+        star.classList.toggle("active", index < tier);
+      });
+      energyLabel.textContent = Math.floor(clamp(state.energy, 0, 100)) + "%";
+      energyFill.style.width = clamp(state.energy, 0, 100) + "%";
+    }
+
+    function getCurrentRankTier(score = state.score) {
+      let tier = 0;
+      for (const level of RANK_LEVELS) {
+        if (score >= level.threshold) tier = level.stars;
+      }
+      return tier;
+    }
+
+    function getRankConfig(tier = getCurrentRankTier()) {
+      return RANK_LEVELS[Math.max(0, tier - 1)] || null;
+    }
+
+    function getConvertibleMTCoin() {
+      const base = Math.floor(profile.scoreBank / 100);
+      return base * Math.max(1, profile.exchangeMultiplier);
+    }
+
+    function getSanitizedExchangePoints(rawValue) {
+      const parsed = Number(String(rawValue || "").replace(/[^\d]/g, ""));
+      if (!Number.isFinite(parsed) || parsed <= 0) return 0;
+      const capped = Math.min(parsed, profile.scoreBank);
+      return capped - (capped % 100);
+    }
+
+    function getExchangePreview() {
+      const preferred = getSanitizedExchangePoints(state.exchangeDraft);
+      const points = preferred > 0 ? preferred : getSanitizedExchangePoints(profile.scoreBank);
+      const mtcoin = Math.floor(points / 100) * Math.max(1, profile.exchangeMultiplier);
+      return { points, mtcoin };
+    }
+
+    function getExchangeHint() {
+      if (profile.exchangeMultiplier > 1) {
+        return "Следующий обмен усилен x" + profile.exchangeMultiplier + ".";
+      }
+      return "Курс обмена фиксированный и понятный.";
+    }
+
+    function settleRunRewards(scoreOverride) {
+      if (state.runSettled) return;
+      const runScore = Math.max(0, Math.floor(typeof scoreOverride === "number" ? scoreOverride : state.score));
+      const baseConverted = Math.floor(runScore / 100) * Math.max(1, profile.exchangeMultiplier);
+      const rewardBonus = getActiveRewardBonus();
+      const cashbackBonus = getActiveCashbackRate();
+      const converted = Math.floor(baseConverted * (1 + rewardBonus));
+      const cashback = Math.floor(baseConverted * cashbackBonus);
+      profile.mtcoin += converted + cashback;
+      profile.scoreBank += runScore % 100;
+      profile.exchangeMultiplier = 1;
+      consumeOneTimeRewardBonuses();
+      state.runSettled = true;
+      saveProfile();
+    }
+
+    function convertScoreToMTCoin(pointsOverride) {
+      const chosenPoints = getSanitizedExchangePoints(
+        typeof pointsOverride === "number" ? pointsOverride : state.exchangeDraft
+      );
+      const points = chosenPoints > 0 ? chosenPoints : getSanitizedExchangePoints(profile.scoreBank);
+      const base = Math.floor(points / 100);
+      if (base <= 0) {
+        const button = document.getElementById("convertButton");
+        if (button) {
+          button.textContent = "Недостаточно очков";
+          setTimeout(() => {
+            if (document.getElementById("convertButton") === button) {
+              button.textContent = "ОБМЕНЯТЬ";
+            }
+          }, 1100);
+        }
+        return;
+      }
+
+      const baseGain = base * Math.max(1, profile.exchangeMultiplier);
+      const gained = Math.floor(baseGain * (1 + getActiveRewardBonus()));
+      const cashback = Math.floor(baseGain * getActiveCashbackRate());
+      profile.scoreBank -= base * 100;
+      profile.mtcoin += gained + cashback;
+      profile.exchangeMultiplier = 1;
+      consumeOneTimeRewardBonuses();
+      state.exchangeDraft = "";
+      saveProfile();
+      rerenderMenusIfVisible();
+    }
+
+    function openFortuneWheel() {
+      fortuneModal.classList.add("open");
+      fortuneModal.setAttribute("aria-hidden", "false");
+      renderWheelStatus();
+    }
+
+    function closeFortuneWheel() {
+      fortuneModal.classList.remove("open");
+      fortuneModal.setAttribute("aria-hidden", "true");
+    }
+
+    function renderWheelStatus() {
+      const freeSpin = hasFreeDailySpin();
+      const canSpin = canUseWheel();
+      const price = 50;
+      const buttons = document.querySelectorAll(".js-wheel-button");
+      const resultBoxes = document.querySelectorAll(".js-wheel-result-box");
+      const resultCopies = document.querySelectorAll(".js-wheel-result-copy");
+
+      buttons.forEach((button) => {
+        button.disabled = !canSpin || state.wheelSpinning;
+        button.textContent = freeSpin ? "КРУТИТЬ" : (canSpin ? "КРУТИТЬ ЗА 50" : "НУЖНО 50");
+      });
+
+      resultBoxes.forEach((box, index) => {
+        box.querySelector(".wheel-result-title")?.remove();
+        const title = document.createElement("div");
+        title.className = "wheel-result-title";
+        title.textContent = profile.lastWheelReward || (freeSpin ? "1 бесплатный прокрут доступен" : (canSpin ? "Следующий прокрут за 50 MTCoin" : "Недостаточно MTCoin"));
+        box.prepend(title);
+        const copy = resultCopies[index];
+        if (copy) {
+          copy.textContent = freeSpin
+            ? "Сегодня доступен 1 бесплатный прокрут. После него каждый следующий стоит 50 MTCoin."
+            : (canSpin
+              ? "Бесплатный прокрут уже использован. Можно купить следующий за 50 MTCoin."
+              : "Бесплатный прокрут уже использован. Для следующего нужно 50 MTCoin.");
+        }
+      });
+    }
+
+    function spinWheel() {
+      if (state.wheelSpinning || !canUseWheel()) return;
+
+      const rewardIndex = Math.floor(Math.random() * WHEEL_REWARDS.length);
+      const reward = WHEEL_REWARDS[rewardIndex];
+      state.wheelSpinning = true;
+      if (hasFreeDailySpin()) {
+        profile.lastFreeSpinDate = getTodaySpinKey();
+      } else {
+        profile.mtcoin = Math.max(0, profile.mtcoin - 50);
+      }
+
+      const sectorAngle = 360 / WHEEL_REWARDS.length;
+      state.wheelRotation += 1440 + (360 - rewardIndex * sectorAngle - sectorAngle / 2);
+      document.querySelectorAll(".js-wheel-disc").forEach((disc) => {
+        disc.style.transform = "rotate(" + state.wheelRotation + "deg)";
+      });
+      document.querySelectorAll(".js-wheel-button").forEach((button) => {
+        button.disabled = true;
+      });
+
+      setTimeout(() => {
+        reward.apply(profile);
+        profile.lastWheelReward = reward.label;
+        saveProfile();
+        state.wheelSpinning = false;
+        renderWheelStatus();
+        document.querySelectorAll(".js-wheel-result-box .wheel-result-title").forEach((title) => {
+          title.textContent = reward.label;
+        });
+        document.querySelectorAll(".js-wheel-result-copy").forEach((copy) => {
+          copy.textContent = reward.description;
+        });
+        rerenderMenusIfVisible();
+      }, 3400);
+    }
+
+    function pulseFlash() {
+      flash.classList.add("active");
+      setTimeout(() => flash.classList.remove("active"), 90);
+    }
+
+    function spawnBurst(x, y, color, amount = 18, power = 1) {
+      for (let i = 0; i < amount; i += 1) {
+        const angle = (Math.PI * 2 * i) / amount + random(-0.2, 0.2);
+        const velocity = random(1.4, 4.8) * power;
+        state.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * velocity,
+          vy: Math.sin(angle) * velocity,
+          size: random(2, 6),
+          alpha: 1,
+          decay: random(0.012, 0.03),
+          color
+        });
+      }
+    }
+
+    function addCollectible() {
+      const margin = 70;
+      state.collectibles.push({
+        x: random(margin, state.width - margin),
+        y: random(margin, state.height - margin),
+        radius: random(18, 24),
+        pulse: random(0, Math.PI * 2),
+        drift: random(-0.4, 0.4)
+      });
+    }
+
+    function addEnemy() {
+      const tier = getCurrentRankTier();
+      const config = getRankConfig(tier);
+      const side = Math.floor(random(0, 4));
+      const offset = 70;
+      let x = 0;
+      let y = 0;
+
+      if (side === 0) {
+        x = random(0, state.width);
+        y = -offset;
+      } else if (side === 1) {
+        x = state.width + offset;
+        y = random(0, state.height);
+      } else if (side === 2) {
+        x = random(0, state.width);
+        y = state.height + offset;
+      } else {
+        x = -offset;
+        y = random(0, state.height);
+      }
+
+      state.enemies.push({
+        x,
+        y,
+        radius: random(20, 28) + (config ? config.radiusBoost : 0),
+        speed: random(52, 76) + state.time * 1.9 + (config ? config.enemySpeedBoost : 0),
+        wobble: random(0, Math.PI * 2),
+        nearMissActive: false
+      });
+    }
+
+    function resetGame() {
+      state.score = 0;
+      state.combo = 1 + profile.comboBoost;
+      state.energy = 0;
+      state.time = 0;
+      state.spawnTimer = 0;
+      state.collectibleTimer = 0;
+      state.comboTimer = 0;
+      state.shake = 0;
+      state.runSettled = false;
+      state.securedScore = 0;
+      state.collectibles.length = 0;
+      state.enemies.length = 0;
+      state.particles.length = 0;
+      state.shockwaves.length = 0;
+      state.player.x = state.width / 2;
+      state.player.y = state.height / 2;
+      state.player.targetX = state.player.x;
+      state.player.targetY = state.player.y;
+      state.player.trail.length = 0;
+      state.input.x = state.player.x;
+      state.input.y = state.player.y;
+      profile.comboBoost = 0;
+      saveProfile();
+
+      for (let i = 0; i < 7; i += 1) addCollectible();
+      for (let i = 0; i < 1; i += 1) addEnemy();
+
+      updateHud();
+    }
+
+    function startGame() {
+      closeFortuneWheel();
+      resetGame();
+      state.running = true;
+      state.over = false;
+      state.menuScreen = "game";
+      overlay.classList.add("hidden");
+      state.lastTime = performance.now();
+      cancelAnimationFrame(state.animationId);
+      state.animationId = requestAnimationFrame(loop);
+    }
+
+    function returnToMenu() {
+      closeFortuneWheel();
+      state.running = false;
+      state.over = true;
+      state.menuScreen = "start";
+      renderStartScreen();
+      overlay.classList.remove("hidden");
+      render();
+    }
+
+    function gameOver(options = {}) {
+      state.running = false;
+      state.over = true;
+      state.menuScreen = "gameover";
+      profile.best = Math.max(profile.best, Math.floor(state.score));
+      const settleScore = typeof options.settleScore === "number"
+        ? options.settleScore
+        : (state.securedScore > 0 ? state.securedScore : Math.floor(state.score));
+      settleRunRewards(settleScore);
+      saveProfile();
+      updateHud();
+      renderGameOverScreen();
+      overlay.classList.remove("hidden");
+
+      spawnBurst(state.player.x, state.player.y, "#ff6178", 36, 2.4);
+      pulseFlash();
+    }
+
+    function collectItem(index) {
+      const item = state.collectibles[index];
+      addScore(6 * state.combo);
+      state.combo = clamp(state.combo + 0.18, 1, 8);
+      state.comboTimer = 2.6;
+      state.energy = clamp(state.energy + 9, 0, 100);
+      spawnBurst(item.x, item.y, "#86e4ff", 16, 1.2);
+      state.collectibles.splice(index, 1);
+      addCollectible();
+    }
+
+    function updateSafeScore() {
+      const tier = getCurrentRankTier();
+      const config = getRankConfig(tier);
+      if (!config) {
+        state.securedScore = 0;
+        return;
+      }
+      state.securedScore = Math.max(state.securedScore, config.safeScore);
+    }
+
+    function triggerEnergyBlast() {
+      state.energy = 0;
+      state.shake = 18;
+      pulseFlash();
+      state.shockwaves.push({
+        x: state.player.x,
+        y: state.player.y,
+        radius: 12,
+        maxRadius: 240,
+        alpha: 1
+      });
+      spawnBurst(state.player.x, state.player.y, "#ffd36a", 30, 2.1);
+
+      for (let i = state.enemies.length - 1; i >= 0; i -= 1) {
+        const enemy = state.enemies[i];
+        if (distance(state.player, enemy) < 220) {
+          addScore(12 * state.combo);
+          spawnBurst(enemy.x, enemy.y, "#ff5c73", 18, 1.8);
+          state.enemies.splice(i, 1);
+        }
+      }
+    }
+
+    function updatePlayer(dt) {
+      let moveX = 0;
+      let moveY = 0;
+      if (!state.input.pointerActive) {
+        if (state.input.keys.has("arrowleft") || state.input.keys.has("a")) moveX -= 1;
+        if (state.input.keys.has("arrowright") || state.input.keys.has("d")) moveX += 1;
+        if (state.input.keys.has("arrowup") || state.input.keys.has("w")) moveY -= 1;
+        if (state.input.keys.has("arrowdown") || state.input.keys.has("s")) moveY += 1;
+
+        if (moveX || moveY) {
+          const length = Math.hypot(moveX, moveY) || 1;
+          state.player.targetX = state.player.x + (moveX / length) * 420 * dt;
+          state.player.targetY = state.player.y + (moveY / length) * 420 * dt;
+        }
+      } else {
+        state.player.targetX = state.input.x;
+        state.player.targetY = state.input.y;
+      }
+
+      state.player.x += (state.player.targetX - state.player.x) * (1 - Math.exp(-dt / 0.12));
+      state.player.y += (state.player.targetY - state.player.y) * (1 - Math.exp(-dt / 0.12));
+      state.player.x = clamp(state.player.x, state.player.radius, state.width - state.player.radius);
+      state.player.y = clamp(state.player.y, state.player.radius, state.height - state.player.radius);
+
+      state.player.trail.unshift({ x: state.player.x, y: state.player.y });
+      if (state.player.trail.length > 16) state.player.trail.pop();
+    }
+
+    function updateCollectibles(dt) {
+      const tier = getCurrentRankTier();
+      const config = getRankConfig(tier);
+      const maxCollectibles = Math.max(2, 12 - (config ? config.collectiblePenalty : 0));
+      const spawnInterval = config ? config.collectibleInterval : 1.1;
+      state.collectibleTimer += dt;
+      if (state.collectibleTimer >= spawnInterval && state.collectibles.length < maxCollectibles) {
+        state.collectibleTimer = 0;
+        addCollectible();
+      }
+
+      for (let i = state.collectibles.length - 1; i >= 0; i -= 1) {
+        const item = state.collectibles[i];
+        item.pulse += dt * 5;
+        item.y += Math.sin(item.pulse) * 0.18;
+        item.x += item.drift;
+        if (distance(state.player, item) < state.player.radius + item.radius - 2) {
+          collectItem(i);
+        }
+      }
+    }
+
+    function absorbCollision(enemy, index) {
+      profile.shields = Math.max(0, profile.shields - 1);
+      saveProfile();
+      state.energy = clamp(state.energy + 18, 0, 100);
+      addScore(12 * state.combo);
+      spawnBurst(enemy.x, enemy.y, "#89e3ff", 20, 1.6);
+      state.enemies.splice(index, 1);
+      pulseFlash();
+    }
+
+    function updateEnemies(dt) {
+      const tier = getCurrentRankTier();
+      const config = getRankConfig(tier);
+      state.spawnTimer += dt;
+      const spawnInterval = Math.max(0.18, 1.95 - state.time * 0.032 - (config ? config.enemySpawnBoost : 0));
+      const enemyCap = config ? config.maxEnemies : 7;
+      if (state.spawnTimer >= spawnInterval && state.enemies.length < enemyCap) {
+        state.spawnTimer = 0;
+        addEnemy();
+        if (config && state.enemies.length < enemyCap && Math.random() < config.burstChance) {
+          addEnemy();
+        }
+      }
+
+      for (let i = state.enemies.length - 1; i >= 0; i -= 1) {
+        const enemy = state.enemies[i];
+        const angle = Math.atan2(state.player.y - enemy.y, state.player.x - enemy.x);
+        enemy.wobble += dt * 6;
+        enemy.speed += dt * (2.5 + (config ? config.accelBoost : 0));
+        enemy.x += Math.cos(angle) * enemy.speed * dt + Math.sin(enemy.wobble) * 0.5;
+        enemy.y += Math.sin(angle) * enemy.speed * dt + Math.cos(enemy.wobble * 0.8) * 0.5;
+
+        const d = distance(state.player, enemy);
+        if (d < state.player.radius + enemy.radius - 4) {
+          if (profile.shields > 0) {
+            absorbCollision(enemy, i);
+            continue;
+          }
+          gameOver();
+          return;
+        }
+
+        const nearMissDistance = state.player.radius + enemy.radius + 18;
+        if (d < nearMissDistance && !enemy.nearMissActive) {
+          enemy.nearMissActive = true;
+          state.energy = clamp(state.energy + 7, 0, 100);
+          addScore(2 * state.combo);
+          state.shake = Math.max(state.shake, 7);
+        }
+
+        if (d > nearMissDistance + 20) {
+          enemy.nearMissActive = false;
+        }
+      }
+    }
+
+    function updateCombo(dt) {
+      state.comboTimer -= dt;
+      if (state.comboTimer <= 0) {
+        state.combo = clamp(state.combo - dt * 0.85, 1, 8);
+      }
+      state.energy = Math.max(0, state.energy - dt * 1.6);
+      addScore(dt * state.combo * (0.45 + state.time * 0.008));
+      if (state.energy >= 100) {
+        triggerEnergyBlast();
+      }
+    }
+
+    function updateEffects(dt) {
+      for (let i = state.particles.length - 1; i >= 0; i -= 1) {
+        const particle = state.particles[i];
+        particle.x += particle.vx;
+        particle.y += particle.vy;
+        particle.vx *= 0.986;
+        particle.vy *= 0.986;
+        particle.alpha -= particle.decay * (dt * 60);
+        if (particle.alpha <= 0) state.particles.splice(i, 1);
+      }
+
+      for (let i = state.shockwaves.length - 1; i >= 0; i -= 1) {
+        const wave = state.shockwaves[i];
+        wave.radius += (wave.maxRadius - wave.radius) * dt * 8;
+        wave.alpha -= dt * 1.9;
+        if (wave.alpha <= 0) state.shockwaves.splice(i, 1);
+      }
+      state.shake *= 0.88;
+    }
+
+    function drawBackground() {
+      ctx.clearRect(0, 0, state.width, state.height);
+      ctx.fillStyle = "rgba(255,255,255,0.04)";
+      for (let i = 0; i < 44; i += 1) {
+        const x = (i * 127.17 + state.time * 20) % state.width;
+        const y = (i * 73.92 + state.time * 28) % state.height;
+        ctx.fillRect(x, y, 2, 2);
+      }
+    }
+
+    function drawGlow(x, y, radius, color) {
+      const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      gradient.addColorStop(0, color);
+      gradient.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = gradient;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawEntity(asset, x, y, radius, rotation, glowColor, fallbackType) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rotation);
+      drawGlow(0, 0, radius * 2.4, glowColor);
+
+      if (asset.loaded && !asset.failed) {
+        ctx.drawImage(asset.image, -radius, -radius, radius * 2, radius * 2);
+      } else {
+        ctx.fillStyle = fallbackType === "enemy" ? "#ff7d91" : fallbackType === "collectible" ? "#ecf8ff" : "#dcf6ff";
+        ctx.beginPath();
+        ctx.arc(0, 0, radius * 0.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawCollectibles() {
+      for (const item of state.collectibles) {
+        drawEntity(assets.collectible, item.x, item.y, item.radius, Math.sin(item.pulse) * 0.08, "rgba(106, 184, 255, 0.55)", "collectible");
+      }
+    }
+
+    function drawEnemies() {
+      for (const enemy of state.enemies) {
+        drawEntity(assets.enemy, enemy.x, enemy.y, enemy.radius, enemy.wobble * 0.04, "rgba(255, 95, 120, 0.52)", "enemy");
+      }
+    }
+
+    function drawPlayer() {
+      state.player.trail.forEach((point, index) => {
+        const alpha = 1 - index / state.player.trail.length;
+        ctx.fillStyle = "rgba(137, 227, 255, " + (alpha * 0.16) + ")";
+        ctx.beginPath();
+        ctx.arc(point.x, point.y, state.player.radius * (0.58 + alpha * 0.65), 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      drawEntity(assets.player, state.player.x, state.player.y, state.player.radius, 0, "rgba(137, 227, 255, 0.6)", "player");
+    }
+
+    function drawEffects() {
+      for (const particle of state.particles) {
+        ctx.globalAlpha = Math.max(0, particle.alpha);
+        ctx.fillStyle = particle.color;
+        ctx.beginPath();
+        ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      for (const wave of state.shockwaves) {
+        ctx.strokeStyle = "rgba(255, 214, 107, " + wave.alpha + ")";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    function render() {
+      const offsetX = random(-state.shake, state.shake);
+      const offsetY = random(-state.shake, state.shake);
+      ctx.save();
+      ctx.translate(offsetX, offsetY);
+      drawBackground();
+      drawCollectibles();
+      drawEnemies();
+      drawEffects();
+      drawPlayer();
+      ctx.restore();
+    }
+
+    function loop(now) {
+      const dt = Math.min(0.033, (now - state.lastTime) / 1000);
+      state.lastTime = now;
+
+      state.time += dt;
+
+      updatePlayer(dt);
+      updateCollectibles(dt);
+      updateEnemies(dt);
+      if (!state.running) return;
+      updateCombo(dt);
+      updateSafeScore();
+      updateEffects(dt);
+      updateHud();
+      render();
+
+      if (state.running) {
+        state.animationId = requestAnimationFrame(loop);
+      }
+    }
+
+    function setPointer(clientX, clientY) {
+      state.input.pointerActive = true;
+      state.input.x = clientX;
+      state.input.y = clientY;
+    }
+
+    function createImageNode(key, className, fallbackText, extraClass = "") {
+      if (assets[key].loaded && !assets[key].failed) {
+        const image = document.createElement("img");
+        image.className = className;
+        image.src = assets[key].src;
+        image.alt = key;
+        return image;
+      }
+
+      const fallback = document.createElement("div");
+      fallback.className = "fallback " + extraClass;
+      fallback.textContent = fallbackText;
+      return fallback;
+    }
+
+    function HeaderBrand() {
+      const header = document.createElement("div");
+      header.className = "header-brand";
+
+      const wrap = document.createElement("div");
+      wrap.className = "brand-wrap";
+
+      const copy = document.createElement("div");
+      copy.className = "brand-copy";
+      copy.innerHTML = "<strong>МТБанк</strong><span>Token Rush</span>";
+      wrap.appendChild(copy);
+
+      header.append(wrap);
+      return header;
+    }
+
+    function StartButton() {
+      const button = document.createElement("button");
+      button.className = "start-button";
+      button.innerHTML = '<span class="button-title">СТАРТ</span><span class="button-sub">Нажмите Пробел или коснитесь кнопки</span>';
+      button.addEventListener("click", startGame);
+      return button;
+    }
+
+    function getWheelShortLabel(reward) {
+      switch (reward.key) {
+        case "cashback-2": return "2% кэшбэк";
+        case "reward-plus-10": return "+10%";
+        case "mtcoin-1": return "+1 MTCoin";
+        case "fee-down": return "Комиссия";
+        case "promo": return "Акция";
+        case "partner-cashback": return "+5% партн.";
+        case "extra-category": return "Категория";
+        case "empty": return "Пусто";
+        default: return reward.label;
+      }
+    }
+
+    function StartWheelPanel() {
+      const wrap = document.createElement("div");
+      wrap.className = "start-wheel-block";
+
+      const copy = document.createElement("div");
+      copy.className = "start-wheel-copy";
+      copy.innerHTML = `
+        <strong>Колесо фортуны</strong>
+        <span>Нажми на колесо или кнопку, чтобы забрать бонус перед новым забегом.</span>
+      `;
+
+      const shell = document.createElement("div");
+      shell.className = "wheel-shell start-wheel js-wheel-shell";
+
+      const disc = document.createElement("div");
+      disc.className = "wheel-disc js-wheel-disc";
+
+      const center = document.createElement("div");
+      center.className = "wheel-center";
+      center.innerHTML = "ФОРТУНА<br>MT";
+
+      const labels = document.createElement("div");
+      labels.className = "wheel-labels";
+      WHEEL_REWARDS.forEach((reward, index) => {
+        const label = document.createElement("div");
+        label.className = "wheel-sector-label";
+        label.style.setProperty("--angle", `${index * (360 / WHEEL_REWARDS.length) + (180 / WHEEL_REWARDS.length)}deg`);
+        label.textContent = getWheelShortLabel(reward);
+        labels.appendChild(label);
+      });
+
+      disc.append(labels);
+      shell.append(disc, center);
+
+      const result = document.createElement("div");
+      result.className = "wheel-result js-wheel-result-box";
+      result.innerHTML = `
+        <div class="wheel-result-title">Готово к вращению</div>
+        <div class="wheel-copy js-wheel-result-copy">1 бесплатный прокрут в день. Дальше каждый следующий прокрут стоит 50 MTCoin.</div>
+      `;
+
+      const actions = document.createElement("div");
+      actions.className = "start-wheel-actions";
+      const spin = document.createElement("button");
+      spin.className = "wheel-button primary start-wheel-button js-wheel-button";
+      spin.textContent = "КРУТИТЬ";
+      spin.addEventListener("click", spinWheel);
+      shell.addEventListener("click", spinWheel);
+      actions.append(result, spin);
+
+      wrap.append(copy, shell, actions);
+      return wrap;
+    }
+
+    function StartPanel() {
+      const panel = document.createElement("div");
+      panel.className = "start-panel surface";
+
+      const headlineWrap = document.createElement("div");
+      headlineWrap.className = "headline-wrap";
+      headlineWrap.innerHTML = `
+        <h1 class="headline">Token <span>Rush</span></h1>
+        <p class="subtitle">Собирай монеты, уклоняйся от угроз и обменивай очки на MTCoin.</p>
+      `;
+
+      const heroStrip = document.createElement("div");
+      heroStrip.className = "hero-strip";
+      heroStrip.appendChild(createImageNode("collectible", "logo-coin", "+", "logo"));
+      heroStrip.appendChild(createImageNode("enemy", "enemy-coin", "!", "enemy small"));
+      heroStrip.appendChild(createImageNode("player", "ring-image", "○", "ring"));
+
+      const wheel = StartWheelPanel();
+
+      const ctaBlock = document.createElement("div");
+      ctaBlock.className = "cta-block";
+      ctaBlock.appendChild(StartButton());
+
+      panel.append(headlineWrap, heroStrip, wheel, ctaBlock);
+      return panel;
+    }
+
+    function ConverterPanel() {
+      const panel = document.createElement("div");
+      panel.className = "converter-panel surface";
+      const available = getConvertibleMTCoin();
+      const preview = getExchangePreview();
+
+      const title = document.createElement("div");
+      title.className = "section-title";
+      title.innerHTML = `
+        <div class="compact-copy">
+          <span class="label" style="margin-bottom:6px;">КОНВЕРТЕР ОЧКОВ</span>
+          <strong>Обменяй очки на MTCoin</strong>
+          <span>Введи сумму и получи результат сразу.</span>
+        </div>
+        <div class="rate-pill">100 очков = 1 MTCoin</div>
+      `;
+
+      const grid = document.createElement("div");
+      grid.className = "converter-grid";
+      grid.innerHTML = `
+        <div class="info-box"><strong>ОЧКИ</strong><span>${profile.scoreBank}</span><small>В профиле</small></div>
+        <div class="info-box"><strong>MTCoin</strong><span>${profile.mtcoin}</span><small>На балансе</small></div>
+        <div class="info-box"><strong>К ОБМЕНУ</strong><span>${available}</span><small>${profile.exchangeMultiplier > 1 ? "x" + profile.exchangeMultiplier + " активно" : "Стандартный курс"}</small></div>
+      `;
+
+      const form = document.createElement("div");
+      form.className = "scheme-row";
+      form.innerHTML = `
+        <div class="input-box">
+          <label for="scoreExchangeInput">СКОЛЬКО ОБМЕНЯТЬ</label>
+          <input id="scoreExchangeInput" class="score-input" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="${Math.max(100, Math.floor(profile.scoreBank / 100) * 100 || 100)}" value="${state.exchangeDraft}">
+          <div class="input-help">Кратно 100. Макс: ${profile.scoreBank}</div>
+        </div>
+        <div class="scheme-arrow">→</div>
+        <div class="result-box">
+          <strong>ПОЛУЧИШЬ</strong>
+          <span class="preview-amount">${preview.mtcoin}</span>
+          <div class="input-help">MTCoin</div>
+        </div>
+      `;
+
+      const actions = document.createElement("div");
+      actions.className = "converter-actions";
+
+      const convertButton = document.createElement("button");
+      convertButton.className = "secondary-button";
+      convertButton.id = "convertButton";
+      convertButton.textContent = "ОБМЕНЯТЬ";
+      convertButton.disabled = preview.mtcoin <= 0;
+      convertButton.addEventListener("click", () => convertScoreToMTCoin(getExchangePreview().points));
+
+      actions.append(convertButton);
+      panel.append(title, grid, form, actions);
+
+      const input = form.querySelector("#scoreExchangeInput");
+      const previewAmount = form.querySelector(".preview-amount");
+
+      function refreshPreview(value) {
+        state.exchangeDraft = value;
+        const nextPreview = getExchangePreview();
+        if (previewAmount) previewAmount.textContent = String(nextPreview.mtcoin);
+        convertButton.disabled = nextPreview.mtcoin <= 0;
+      }
+
+      input?.addEventListener("input", (event) => {
+        refreshPreview(event.target.value);
+      });
+
+      input?.addEventListener("blur", () => {
+        const normalized = getSanitizedExchangePoints(input.value);
+        input.value = normalized > 0 ? String(normalized) : "";
+        refreshPreview(input.value);
+      });
+      return panel;
+    }
+
+    function FortuneCase() {
+      const panel = document.createElement("div");
+      panel.className = "fortune-panel surface";
+
+      const stage = document.createElement("div");
+      stage.className = "fortune-stage";
+      stage.innerHTML = `
+        <div class="case-art">
+          <div class="case-glow"></div>
+          <div class="case-body"></div>
+          <div class="case-lid"></div>
+          <div class="case-seal"></div>
+        </div>
+      `;
+      const caseArt = stage.querySelector(".case-art");
+      const logo = document.createElement("div");
+      logo.className = "case-logo";
+      logo.textContent = "МТБанк";
+      caseArt?.appendChild(logo);
+      stage.appendChild(createImageNode("player", "fortune-touch", "○", "ring"));
+
+      const copy = document.createElement("div");
+      copy.className = "fortune-copy";
+      copy.innerHTML = `
+        <span class="label" style="margin-bottom:0;">БОНУС-КЕЙС</span>
+        <strong>МТ Сейф-кейс</strong>
+        <span>Бонусы для профиля и следующего забега.</span>
+      `;
+
+      const meta = document.createElement("div");
+      meta.className = "fortune-meta";
+      meta.innerHTML = `<span>${hasFreeDailySpin() ? "1 бесплатный прокрут сегодня" : "Следующий прокрут: 50 MTCoin"}</span><span class="fortune-badge">${canUseWheel() ? "Кейс доступен" : "Нужно 50 MTCoin"}</span>`;
+
+      const button = document.createElement("button");
+      button.className = "fortune-button";
+      button.textContent = "ОТКРЫТЬ СЕЙФ-КЕЙС";
+      button.disabled = !canUseWheel();
+      button.addEventListener("click", openFortuneWheel);
+
+      panel.append(stage, copy, meta, button);
+      return panel;
+    }
+
+    function StartMenu() {
+      const layout = document.createElement("div");
+      layout.className = "start-menu-simple";
+      const topbar = document.createElement("div");
+      topbar.className = "start-topbar";
+      topbar.innerHTML = `<div class="wallet-badge"><strong>${profile.mtcoin}</strong><span>MTCoin</span></div>`;
+      layout.append(topbar);
+      layout.append(StartPanel());
+      return layout;
+    }
+
+    function GameOverPanel() {
+      const wrap = document.createElement("div");
+      wrap.className = "game-over-layout";
+
+      const panel = document.createElement("div");
+      panel.className = "game-over-panel";
+
+      const heading = document.createElement("div");
+      heading.className = "game-over-heading";
+      heading.innerHTML = `
+        <strong>Забег завершён</strong>
+        <div class="game-over-copy">Очки переведены в MTCoin. Можно начать заново или вернуться в меню.</div>
+      `;
+
+      const stats = document.createElement("div");
+      stats.className = "game-over-stats";
+      stats.innerHTML = `
+        <div class="stat-box"><span>СЧЁТ</span><strong>${Math.floor(state.score)}</strong><small>Результат забега</small></div>
+        <div class="stat-box"><span>MTCoin</span><strong>${profile.mtcoin}</strong><small>Текущий баланс</small></div>
+      `;
+
+      const actions = document.createElement("div");
+      actions.className = "menu-actions";
+      actions.appendChild(StartButton());
+
+      const menuButton = document.createElement("button");
+      menuButton.className = "ghost-button";
+      menuButton.textContent = "ГЛАВНОЕ МЕНЮ";
+      menuButton.addEventListener("click", returnToMenu);
+      actions.appendChild(menuButton);
+
+      const hint = document.createElement("div");
+      hint.className = "result-hint";
+      hint.textContent = "Пробел или кнопка «СТАРТ»";
+
+      panel.append(heading, stats, actions, hint);
+      wrap.append(panel);
+      return wrap;
+    }
+
+    function renderStartScreen() {
+      overlayContent.innerHTML = "";
+      overlayContent.append(StartMenu());
+    }
+
+    function renderGameOverScreen() {
+      overlayContent.innerHTML = "";
+      overlayContent.append(GameOverPanel());
+    }
+
+    function rerenderMenusIfVisible() {
+      if (!state.over) return;
+      if (state.menuScreen === "gameover") {
+        renderGameOverScreen();
+      } else {
+        renderStartScreen();
+      }
+      renderWheelStatus();
+    }
+
+    window.addEventListener("resize", resize);
+    window.addEventListener("mousemove", (event) => setPointer(event.clientX, event.clientY));
+    window.addEventListener("touchstart", (event) => {
+      const touch = event.touches[0];
+      if (touch) setPointer(touch.clientX, touch.clientY);
+    }, { passive: true });
+    window.addEventListener("touchmove", (event) => {
+      const touch = event.touches[0];
+      if (touch) setPointer(touch.clientX, touch.clientY);
+    }, { passive: true });
+
+    window.addEventListener("keydown", (event) => {
+      state.input.keys.add(event.key.toLowerCase());
+
+      if (event.code === "Enter" && state.over && !fortuneModal.classList.contains("open")) {
+        event.preventDefault();
+        startGame();
+      }
+
+      if (event.code === "Space" && state.over && !fortuneModal.classList.contains("open")) {
+        event.preventDefault();
+        startGame();
+      }
+
+      if (event.code === "Escape") {
+        closeFortuneWheel();
+      }
+    });
+
+    window.addEventListener("keyup", (event) => {
+      state.input.keys.delete(event.key.toLowerCase());
+    });
+
+    spinWheelButton.addEventListener("click", spinWheel);
+    closeWheelButton.addEventListener("click", closeFortuneWheel);
+    fortuneModal.addEventListener("click", (event) => {
+      if (event.target === fortuneModal) closeFortuneWheel();
+    });
+
+    renderStartScreen();
+    renderWheelStatus();
+    resize();
+    updateHud();
+    render();
+  </script>
+</body>
+</html>
